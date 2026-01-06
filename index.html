@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dolly Share - Seu Torrent Pessoal</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #222; color: #fff; text-align: center; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .card { background: #333; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #444; }
+        h2 { color: #00ffcc; }
+        input[type="file"] { margin: 10px 0; }
+        button { background: #00ffcc; color: #000; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; border-radius: 5px; }
+        button:hover { background: #00ccaa; }
+        #status { margin-top: 10px; color: #aaa; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Dolly Share 🐑</h1>
+    <p>Converta arquivos para .dolly ou baixe arquivos usando .dolly</p>
+
+    <!-- ÁREA 1: CRIAR .DOLLY -->
+    <div class="card">
+        <h2>1. Criar Arquivo .dolly</h2>
+        <p>Selecione um arquivo (vídeo, zip, pasta zipada) para gerar o link .dolly</p>
+        <input type="file" id="uploadInput">
+        <br>
+        <button onclick="criarDolly()">Gerar .dolly</button>
+    </div>
+
+    <!-- ÁREA 2: BAIXAR DO .DOLLY -->
+    <div class="card">
+        <h2>2. Baixar Conteúdo</h2>
+        <p>Arraste ou selecione um arquivo .dolly para baixar o original</p>
+        <input type="file" id="dollyInput" accept=".dolly">
+        <br>
+        <button onclick="usarDolly()">Baixar Arquivo Original</button>
+        <div id="downloadArea" class="hidden">
+            <p>Arquivo encontrado: <span id="fileName"></span></p>
+            <a id="finalLink" href="#" download><button>⬇️ INICIAR DOWNLOAD REAL</button></a>
+        </div>
+    </div>
+    
+    <div id="status"></div>
+</div>
+
+<script>
+    async function criarDolly() {
+        const fileInput = document.getElementById('uploadInput');
+        if(fileInput.files.length === 0) return alert("Selecione um arquivo primeiro!");
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        document.getElementById('status').innerText = "Enviando e gerando hash...";
+
+        try {
+            const response = await fetch('/criar_dolly', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                // O nome do arquivo será o original + .dolly
+                a.download = fileInput.files[0].name + ".dolly";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                document.getElementById('status').innerText = "Arquivo .dolly gerado com sucesso!";
+            } else {
+                alert("Erro ao criar .dolly");
+            }
+        } catch (error) {
+            console.error(error);
+            alert("Erro de conexão.");
+        }
+    }
+
+    async function usarDolly() {
+        const dollyInput = document.getElementById('dollyInput');
+        if(dollyInput.files.length === 0) return alert("Selecione um arquivo .dolly!");
+
+        const formData = new FormData();
+        formData.append('dolly_file', dollyInput.files[0]);
+
+        try {
+            const response = await fetch('/ler_dolly', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+
+            if (response.ok) {
+                document.getElementById('downloadArea').classList.remove('hidden');
+                document.getElementById('fileName').innerText = data.file_info.original_name;
+                document.getElementById('finalLink').href = data.download_url;
+                document.getElementById('status').innerText = "Metadados lidos. Pronto para baixar.";
+            } else {
+                alert("Erro: " + data.error);
+            }
+        } catch (error) {
+            console.error(error);
+            alert("Erro ao ler o arquivo .dolly");
+        }
+    }
+</script>
+
+</body>
+</html>
